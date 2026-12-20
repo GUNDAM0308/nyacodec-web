@@ -1,5 +1,5 @@
 /* =========================================================
-   NyaCodec v4 — visual playground
+   NyaCodec v5 — high-density visual playground
    A warm paper-zine theme for 猫娘模式, a midnight-neon theme
    for 雌小鬼模式. All colours live in custom properties.
    ========================================================= */
@@ -964,70 +964,6 @@ body[data-mode="mesu"] .hero-stamp svg {
 .auto-btn.suggested .auto-guess,
 .auto-btn:hover .auto-guess {
   color: rgba(36, 28, 40, 0.72);
-}
-
-.decorate-toggle {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 4px;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-}
-
-.decorate-toggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.switch-ui {
-  position: relative;
-  display: inline-block;
-  width: 36px;
-  height: 22px;
-  flex: none;
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
-  background: var(--surface);
-  transition: background-color 0.2s ease;
-}
-
-.switch-ui::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 3px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--ink);
-  transform: translateY(-50%);
-  transition: transform 0.2s ease, background-color 0.2s ease;
-}
-
-.decorate-toggle input:checked + .switch-ui {
-  border-color: #241c28;
-  background: #ff86b0;
-}
-
-.decorate-toggle input:checked + .switch-ui::after {
-  background: #241c28;
-  transform: translate(15px, -50%);
-}
-
-.decorate-toggle input:focus-visible + .switch-ui {
-  outline: 3px solid var(--focus-color);
-  outline-offset: 2px;
 }
 
 .clear-btn {
@@ -2945,5 +2881,94 @@ body[data-mode="mesu"] .dialect-table td[data-col="mesu"] {
   .example-chip,
   .steps-row .step-arrow {
     transition: none;
+  }
+}
+
+/* ---------- v5: 16-nibble color system & compact code book ---------- */
+
+.tk-word {
+  font-weight: 400;
+}
+
+.legend-item[data-digit] {
+  gap: 4px;
+}
+
+.trace-legend {
+  gap: 6px 11px;
+}
+
+.trace-shell .digit-chip.byte-chip {
+  width: auto;
+  min-width: 35px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.sound-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sound-tables .dialect-table {
+  border-spacing: 0 4px;
+  font-size: 13px;
+}
+
+.sound-tables .dialect-table th {
+  padding: 0 4px 1px;
+  font-size: 10.5px;
+  letter-spacing: 0;
+}
+
+.sound-tables .dialect-table td {
+  padding: 5px 4px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sound-tables .dialect-table th:first-child,
+.sound-tables .dialect-table td:first-child {
+  width: 40px;
+  padding-left: 5px;
+  padding-right: 2px;
+  border-radius: 9px 0 0 9px;
+}
+
+.sound-tables .dialect-table td:last-child {
+  padding-right: 4px;
+  border-radius: 0 9px 9px 0;
+}
+
+.sound-tables .digit-chip {
+  width: 22px;
+  height: 24px;
+  border-width: 1px;
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+
+@media (max-width: 420px) {
+  .sound-tables {
+    gap: 5px;
+  }
+
+  .sound-tables .dialect-table td {
+    padding-inline: 2px;
+  }
+
+  .sound-tables .dialect-table th:first-child,
+  .sound-tables .dialect-table td:first-child {
+    width: 34px;
+    padding-left: 4px;
+  }
+
+  .sound-tables .digit-chip {
+    width: 21px;
   }
 }

@@ -1,6 +1,6 @@
-/* NyaCodec v4 · 可视化工作台交互
- * 所有编码 / 解码与容错均委托给 codec.js（与 nyacodec.py 一一对应）。
- * 本文件只负责界面状态、结果渲染与可访问性反馈。
+/* NyaCodec v5 · 高密度单音节工作台
+ * 编解码全部委托给 codec.js：v5 将 UTF-8 字节的每个十六进制位映射为一个音节。
+ * 本文件只负责界面状态、结果渲染与可访问性反馈；旧 v4 API 仍保留在 codec.js。
  */
 (function () {
   'use strict';
@@ -17,20 +17,28 @@
     cat: {
       name: '猫娘模式',
       short: '猫娘语',
-      words: [N.CAT_BIT_TO_WORD[0], N.CAT_BIT_TO_WORD[1], N.CAT_BIT_TO_WORD[2]],
-      heroDetail: '「喵呜、喵喵、呜呜」',
-      heroTail: '把猫叫还原成人话。',
+      syllables: N.V5_CAT_SYLLABLES,
+      heroDetail: '「喵、呜、咪、嗷…」',
+      heroTail: '把十六声猫叫还原成人话。',
       greeting: '喵？'
     },
     mesu: {
       name: '雌小鬼模式',
       short: '雌小鬼语',
-      words: [N.MESU_BIT_TO_WORD[0], N.MESU_BIT_TO_WORD[1], N.MESU_BIT_TO_WORD[2]],
-      heroDetail: '「杂鱼、杂口、雑魚」',
-      heroTail: '把雌小鬼的密语还原成人话。',
+      syllables: N.V5_MESU_SYLLABLES,
+      heroDetail: '「杂、鱼、口、雑、魚…」',
+      heroTail: '把十六声密语还原成人话。',
       greeting: '杂鱼♡'
     }
   };
+
+  /* 十六进制 0–F 的十六声色谱：每个颜色专属于一个十六进制位。 */
+  var DIGIT_COLORS = [
+    '#ffd66b', '#ff9db2', '#b8a5ff', '#ffb36b',
+    '#8fe3c1', '#ff8fa3', '#8bd5ff', '#d8b4fe',
+    '#ffe07a', '#ffb0d3', '#9dbeff', '#ffc59e',
+    '#9fe8a9', '#ff9f87', '#a0e7e5', '#e9c9ff'
+  ];
 
   var EXAMPLES = {
     encode: {
@@ -44,7 +52,7 @@
   };
 
   var MAX_TRACE = 6;
-  var state = { mode: 'cat', direction: 'encode', decorate: true };
+  var state = { mode: 'cat', direction: 'encode' };
   var lastResult = null;
   var copyFeedbackTimer = 0;
   var toastTimer = 0;
@@ -53,7 +61,7 @@
   [
     'io-input', 'io-output', 'input-label', 'output-label', 'input-meta', 'output-meta',
     'status', 'status-text', 'copy-btn', 'copy-label', 'swap-btn', 'auto-btn', 'auto-guess',
-    'decorate-wrap', 'decorate', 'clear-btn', 'examples', 'trace-summary', 'trace-legend',
+    'clear-btn', 'examples', 'trace-summary', 'trace-legend',
     'trace-list', 'trace-more', 'step-one-demo', 'step-two-demo', 'step-three-demo',
     'hero-detail', 'hero-lead-tail', 'hero-chat-text', 'toast'
   ].forEach(function (id) {
@@ -93,6 +101,36 @@
     return span;
   }
 
+  function hexToRgba(hex, alpha) {
+    var value = parseInt(hex.slice(1), 16);
+    return 'rgba(' + ((value >> 16) & 255) + ', ' + ((value >> 8) & 255) + ', ' + (value & 255) + ', ' + alpha + ')';
+  }
+
+  function digitHex(digit) {
+    return digit.toString(16).toUpperCase();
+  }
+
+  function makeDigitChip(digit) {
+    var chip = makeSpan('digit-chip', digitHex(digit));
+    chip.dataset.digit = String(digit);
+    chip.style.backgroundColor = DIGIT_COLORS[digit];
+    chip.style.color = '#281d31';
+    return chip;
+  }
+
+  /* 正文区的音节胶囊：纸感猫娘用浅色底，深夜雌小鬼用透明霓虹底。 */
+  function makeWordChip(word, digit) {
+    var chip = makeSpan('word-chip', word);
+    chip.dataset.digit = String(digit);
+    chip.style.backgroundColor = hexToRgba(DIGIT_COLORS[digit], state.mode === 'mesu' ? 0.2 : 0.28);
+    if (state.mode === 'mesu') {
+      chip.style.color = '#fff7fb';
+      chip.style.borderColor = 'transparent';
+      chip.style.boxShadow = 'inset 0 0 0 1px ' + hexToRgba(DIGIT_COLORS[digit], 0.35);
+    }
+    return chip;
+  }
+
   /* ---------- 结果区 ---------- */
 
   function resetCopyFeedback() {
@@ -111,21 +149,18 @@
       var detail = result.detail;
       if (state.direction === 'encode') {
         var line = makeSpan('encoded');
-        detail.items.forEach(function (item, index) {
-          line.appendChild(makeSpan('tk tk-bone', N.START));
+        detail.items.forEach(function (item) {
           item.words.forEach(function (word, i) {
-            line.appendChild(makeSpan('tk tk-word', word)).dataset.digit = String(item.digits[i]);
+            var digit = item.digits[i];
+            var token = makeSpan('tk tk-word', word);
+            token.style.color = DIGIT_COLORS[digit];
+            token.title = digitHex(digit) + ' → ' + word;
+            line.appendChild(token);
           });
-          if (item.decoration) {
-            line.appendChild(makeSpan('tk tk-decor', item.decoration));
-          }
-          if (index < detail.items.length - 1) {
-            line.appendChild(makeSpan('tk tk-bone', N.SEP));
-          }
         });
         line.appendChild(makeSpan('tk tk-bone', N.END));
         frag.appendChild(line);
-        output.setAttribute('aria-label', MODE_INFO[state.mode].short + '编码结果');
+        output.setAttribute('aria-label', MODE_INFO[state.mode].short + ' v5 编码结果');
       } else if (detail.items.length === 0) {
         frag.appendChild(buildEmptyResult());
         output.setAttribute('aria-label', '解码结果：空字符串');
@@ -144,9 +179,9 @@
     var box = document.createElement('div');
     box.className = 'output-empty';
     box.append(
-      makeSpan('empty-glyph', '～'),
+      makeSpan('empty-glyph', N.END),
       makeSpan('empty-title', '解出来是一句空空的话'),
-      makeSpan('empty-hint', '只有一条小尾巴「～」，按原版规则会还原成空字符串。')
+      makeSpan('empty-hint', '只有一条小尾巴「～」，按 v5 规则会还原成空字符串。')
     );
     return box;
   }
@@ -158,7 +193,7 @@
     icon.setAttribute('aria-hidden', 'true');
     var copy = document.createElement('div');
     copy.className = 'error-copy';
-    var title = makeSpan('error-title', state.direction === 'decode' ? '喵？这句读不通' : '哎呀，编码卡壳了');
+    var title = makeSpan('error-title', state.direction === 'decode' ? '哎呀，这句没闻出来' : '哎呀，编码卡壳了');
     var message = makeSpan('error-message', error.message);
     message.setAttribute('role', 'alert');
     var hint = makeSpan('error-hint', getErrorHint(error, raw));
@@ -177,12 +212,12 @@
 
   function getErrorHint(error, raw) {
     if (state.direction !== 'decode') {
-      return '这段文字好像让编译器犯了难，换一段输入试试看。';
+      return '这段文字里好像有无法用 UTF‑8 表示的字符，换一段正常的文字试试看。';
     }
     var other = state.mode === 'cat' ? 'mesu' : 'cat';
     var otherWorks = false;
     try {
-      N.decodeDetail(raw, other);
+      N.decodeV5Detail(raw, other);
       otherWorks = true;
     } catch (ignored) {
       otherWorks = false;
@@ -190,25 +225,22 @@
     if (otherWorks) {
       return '这段看起来更像' + MODE_INFO[other].name + '的密文。点一下「自动识别一下」，或者在上方切换方言试试。';
     }
-    var msg = error.message;
-    if (msg.indexOf('无法识别') !== -1) {
+    var reason = error.reason || '';
+    if (reason === 'token') {
       return state.mode === 'cat'
-        ? '猫娘模式只认识三个词：喵呜、喵喵、呜呜。每个词占两个汉字，中间不要夹空格、爱心或其他标点。'
-        : '雌小鬼模式只认识三个词：杂鱼、杂口、雑魚（注意「雑魚」是日文汉字）。每个词占两个汉字，中间不要夹空格或其他标点。';
+        ? 'v5 猫娘语只认识十六个单音节：喵、呜、咪、嗷……一个音节就是一个十六进制位，中间不要夹「！」「？」、空格或其他标点。'
+        : 'v5 雌小鬼语只认识十六个单音节：杂、鱼、口、雑、魚……一个音节代表一个十六进制位；只有 ♡ / ♥ 会被当作装饰忽略。';
     }
-    if (msg.indexOf('结束标记') !== -1 || msg.indexOf('拖长音') !== -1) {
-      return '每句密文都要用全角波浪号「～」收尾，小尾巴不能省哦。';
+    if (reason === 'end' || reason === 'empty') {
+      return '整句只在最末尾拖一条全角波浪号「～」。v5 没有「！」开头，也不需要「？」分隔。';
     }
-    if (msg.indexOf('开头标记') !== -1) {
-      return '每个字符的密语都要用全角感叹号「！」打头，字符和字符之间用全角问号「？」分隔。';
+    if (reason === 'odd') {
+      return '每 2 个音节合成 1 个字节：前一个是高四位，后一个是低四位（0–F）。总音节数应当是偶数。';
     }
-    if (msg.indexOf('长度不对') !== -1) {
-      return '每个词固定占两个汉字，一个字符的密语总长度应当是偶数。检查一下是不是漏字、多字，或者混进了装饰符。';
+    if (reason === 'utf8') {
+      return '解出来的字节必须能拼成合法的 UTF‑8 文字。可能是某一个音节写错了，或者混用了两种方言。';
     }
-    if (msg.indexOf('空片段') !== -1 || msg.indexOf('又饿了') !== -1 || msg.indexOf('才不是害羞') !== -1) {
-      return '「！」后面至少要跟一个词，再来「？」或「～」。';
-    }
-    return '确认一下密文里都是全角标点「！」「？」「～」，并且用的是当前方言的词。';
+    return '检查一下：十六进制位只能是 0–F，每个音节只用当前方言的十六声，最后以「～」收尾。';
   }
 
   function renderStatus(result) {
@@ -217,7 +249,7 @@
     if (result.ok) {
       if (state.direction === 'encode') {
         stateName = 'ok';
-        text = '实时编译 · 已同步';
+        text = '实时编译 · 4 bit / 音节';
       } else if (result.detail.items.length === 0) {
         stateName = 'empty';
         text = '解码完成 · 结果为空';
@@ -236,32 +268,32 @@
   /* ---------- 拆解过程 ---------- */
 
   function renderLegend() {
-    var info = MODE_INFO[state.mode];
+    var syllables = MODE_INFO[state.mode].syllables;
     var frag = document.createDocumentFragment();
-    var label = makeSpan('legend-label', '颜色图例');
-    frag.appendChild(label);
-    info.words.forEach(function (word, digit) {
+    frag.appendChild(makeSpan('legend-label', '十六声色谱'));
+    syllables.forEach(function (word, digit) {
       var item = makeSpan('legend-item');
       item.dataset.digit = String(digit);
-      item.append(makeSpan('legend-swatch', String(digit)), makeSpan('legend-word', word));
+      var swatch = makeSpan('legend-swatch', digitHex(digit));
+      swatch.style.backgroundColor = DIGIT_COLORS[digit];
+      swatch.style.color = '#281d31';
+      item.append(swatch, makeSpan('legend-word', word));
       frag.appendChild(item);
     });
 
     var note = '';
-    if (state.mode === 'mesu') {
+    if (state.direction === 'encode') {
+      note = '4 bit / 音节 · 每 2 个音节 = 1 个字节';
+    } else if (state.mode === 'mesu') {
       var stripped = N.pyStrip(dom['io-input'].value);
       var decorations = Array.from(stripped).filter(function (ch) {
         return N.DECORATIONS.has(ch);
       }).length;
-      if (state.direction === 'decode') {
-        note = decorations > 0
-          ? '已忽略 ' + decorations + ' 个 ♡ / ♥ 装饰符'
-          : '装饰符可有可无，解码时忽略';
-      } else {
-        note = state.decorate ? '每段末尾的 ♡ / ♥ 只是装饰' : '已关闭装饰符，密文更清爽';
-      }
+      note = decorations > 0
+        ? '已忽略 ' + decorations + ' 个 ♡ / ♥ 装饰符 · 每 2 个音节 = 1 个字节'
+        : '♡ / ♥ 可有可无，解码时忽略 · 每 2 个音节 = 1 个字节';
     } else {
-      note = '每个词代表一位三进制数';
+      note = '每 2 个音节 = 1 个 UTF‑8 字节';
     }
     frag.appendChild(makeSpan('legend-note', note));
     dom['trace-legend'].replaceChildren(frag);
@@ -275,31 +307,31 @@
     more.textContent = '';
 
     if (!result.ok) {
-      setText(dom['trace-summary'], '等一句读得通的密文，再拆给你看');
-      list.replaceChildren(buildTraceEmpty('？', '这句还拆不开', '修好上面的小问题后，每个字符的码点、三进制和猫语词会出现在这里。'));
+      setText(dom['trace-summary'], '先修好上面的输入，再逐字拆给你看');
+      list.replaceChildren(buildTraceEmpty('？', '这句还拆不开', '每个字符的 UTF‑8 字节、十六进制位和对应音节会出现在这里。'));
       return;
     }
 
     var items = result.detail.items;
-    var bits = items.reduce(function (sum, item) {
-      return sum + item.digits.length;
+    var byteLength = items.reduce(function (sum, item) {
+      return sum + item.bytes.length;
     }, 0);
 
     if (items.length === 0) {
       if (state.direction === 'encode') {
-        setText(dom['trace-summary'], '空原文 → 0 位三进制 → 只剩一条小尾巴「～」');
-        list.replaceChildren(buildTraceEmpty('～', '没有字符需要编码', '原版对空输入直接返回结束标记「～」。在输入框里写点什么，这里就会出现逐字拆解。'));
+        setText(dom['trace-summary'], '空原文 → 0 个字节 → 只剩一条小尾巴「～」');
+        list.replaceChildren(buildTraceEmpty('～', '没有字符需要编码', 'v5 对空输入只留下结束标记「～」。在输入框里写点什么，这里就会出现逐字节拆解。'));
       } else {
-        setText(dom['trace-summary'], '只有「～」→ 0 个字符需要还原');
-        list.replaceChildren(buildTraceEmpty('～', '没有字符需要还原', '「～」是整句结束的尾巴，前面没有任何片段，所以结果为空字符串。'));
+        setText(dom['trace-summary'], '只有「～」→ 0 个字节 → 空字符串');
+        list.replaceChildren(buildTraceEmpty('～', '没有字节需要还原', '「～」只是整句结束的尾巴，前面没有任何音节，所以还原结果为空字符串。'));
       }
       return;
     }
 
     if (state.direction === 'encode') {
-      setText(dom['trace-summary'], items.length + ' 个字符 → ' + bits + ' 位三进制 → ' + items.length + ' 组' + (state.mode === 'cat' ? '猫叫词' : '密语词'));
+      setText(dom['trace-summary'], items.length + ' 个字符 → ' + byteLength + ' 个 UTF‑8 字节 → ' + (byteLength * 2) + ' 个音节');
     } else {
-      setText(dom['trace-summary'], bits + ' 位三进制 → ' + items.length + ' 个字符已还原');
+      setText(dom['trace-summary'], byteLength + ' 个字节 → ' + items.length + ' 个字符已还原');
     }
 
     var frag = document.createDocumentFragment();
@@ -337,39 +369,46 @@
     charTile.title = item.hex;
     var meta = document.createElement('div');
     meta.className = 'trace-meta';
-    var code = makeSpan('trace-code', item.hex);
-    var dec = makeSpan('trace-dec', '十进制 ' + item.codePoint);
-    meta.append(code, dec);
+    meta.append(makeSpan('trace-code', item.hex), makeSpan('trace-dec', '十进制 ' + item.codePoint));
     identity.append(charTile, meta);
 
     var flow = document.createElement('div');
     flow.className = 'trace-flow';
 
-    var ternaryLine = document.createElement('div');
-    ternaryLine.className = 'trace-line';
-    var ternaryLabel = makeSpan('trace-line-label', '三进制');
+    var byteLine = document.createElement('div');
+    byteLine.className = 'trace-line';
+    var byteChips = makeSpan('trace-chips');
+    item.bytes.forEach(function (value, i) {
+      var high = value >> 4;
+      var low = value & 15;
+      var chip = makeSpan('digit-chip byte-chip', item.byteHex[i]);
+      chip.title = '字节 ' + item.byteHex[i] + ' = 高四位 ' + digitHex(high) + ' + 低四位 ' + digitHex(low);
+      chip.style.background = 'linear-gradient(135deg, ' + DIGIT_COLORS[high] + ' 50%, ' + DIGIT_COLORS[low] + ' 50%)';
+      chip.style.color = '#281d31';
+      byteChips.appendChild(chip);
+    });
+    byteLine.append(makeSpan('trace-line-label', 'UTF-8'), byteChips);
+
+    var hexLine = document.createElement('div');
+    hexLine.className = 'trace-line';
     var digitChips = makeSpan('trace-chips');
     item.digits.forEach(function (digit) {
-      var chip = makeSpan('digit-chip', digit);
-      chip.dataset.digit = digit;
-      digitChips.appendChild(chip);
+      digitChips.appendChild(makeDigitChip(digit));
     });
-    ternaryLine.append(ternaryLabel, digitChips);
+    hexLine.append(makeSpan('trace-line-label', '十六进制'), digitChips);
 
     var wordLine = document.createElement('div');
     wordLine.className = 'trace-line';
-    var wordLabel = makeSpan('trace-line-label', '对应词');
     var wordChips = makeSpan('trace-chips');
     item.words.forEach(function (word, i) {
+      var digit = item.digits[i];
       var chip = makeSpan('word-chip', word);
-      chip.dataset.digit = String(item.digits[i]);
+      chip.dataset.digit = String(digit);
+      chip.style.color = DIGIT_COLORS[digit];
       wordChips.appendChild(chip);
     });
-    if (item.decoration) {
-      wordChips.appendChild(makeSpan('trace-decor-chip', '装饰 ' + item.decoration));
-    }
-    wordLine.append(wordLabel, wordChips);
-    flow.append(ternaryLine, wordLine);
+    wordLine.append(makeSpan('trace-line-label', '对应音节'), wordChips);
+    flow.append(byteLine, hexLine, wordLine);
     li.append(identity, flow);
     return li;
   }
@@ -381,33 +420,29 @@
     if (result.ok && result.detail.items.length > 0) {
       sample = result.detail.items[0];
     } else {
-      // 编码 / 解码都只展示「一个字符怎样变成词」，用示例字「喵」兜底说明。
-      sample = N.encodeDetail('喵', state.mode, false).items[0];
+      // 空输入或解码出错时，用示例字「喵」说明高密度表示法。
+      sample = N.encodeV5Detail('喵', state.mode).items[0];
     }
 
     var one = document.createDocumentFragment();
     var tile = makeSpan('step-char-tile', displayChar(sample.char));
-    tile.title = 'U+' + sample.hex;
+    tile.title = sample.hex;
     one.append(
       tile,
-      makeSpan('step-code', sample.hex),
-      makeSpan('step-dec', '= 十进制 ' + sample.codePoint)
+      makeSpan('step-code', sample.byteHex.join(' ')),
+      makeSpan('step-dec', '= ' + sample.bytes.length + ' 个 UTF‑8 字节')
     );
     dom['step-one-demo'].replaceChildren(one);
 
     var two = document.createDocumentFragment();
     sample.digits.forEach(function (digit) {
-      var chip = makeSpan('digit-chip', digit);
-      chip.dataset.digit = digit;
-      two.appendChild(chip);
+      two.appendChild(makeDigitChip(digit));
     });
     dom['step-two-demo'].replaceChildren(two);
 
     var three = document.createDocumentFragment();
     sample.words.forEach(function (word, i) {
-      var chip = makeSpan('word-chip', word);
-      chip.dataset.digit = String(sample.digits[i]);
-      three.appendChild(chip);
+      three.appendChild(makeWordChip(word, sample.digits[i]));
     });
     dom['step-three-demo'].replaceChildren(three);
   }
@@ -421,7 +456,7 @@
     var frag = document.createDocumentFragment();
     frag.appendChild(makeSpan('examples-caption', isEncode ? '例句' : '试试破译'));
     examples.forEach(function (plain) {
-      var value = isEncode ? plain : N.encode(plain, state.mode, true);
+      var value = isEncode ? plain : N.encodeV5(plain, state.mode);
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'example-chip';
@@ -429,7 +464,7 @@
       button.dataset.example = value;
       var title = isEncode
         ? '填入例句：' + plain
-        : '填入「' + plain + '」的' + info.short + '密文';
+        : '填入「' + plain + '」的 v5 ' + info.short + '密文';
       button.title = title;
       button.setAttribute('aria-label', title);
       frag.appendChild(button);
@@ -455,13 +490,11 @@
       button.setAttribute('aria-pressed', String(button.dataset.directionBtn === state.direction));
     });
 
-    dom['decorate-wrap'].hidden = !(state.mode === 'mesu' && isEncode);
-    dom.decorate.checked = state.decorate;
     dom['auto-btn'].hidden = isEncode;
 
     var rawEmpty = N.pyStrip(raw) === '';
     if (!isEncode) {
-      var guess = N.autoDetectMode(raw);
+      var guess = N.autoDetectV5(raw);
       if (rawEmpty) {
         setText(dom['auto-guess'], '');
         dom['auto-btn'].classList.remove('suggested');
@@ -475,15 +508,21 @@
         dom['auto-btn'].classList.add('suggested');
         dom['auto-btn'].setAttribute('aria-label', '自动识别方言：检测到' + MODE_INFO[guess].name + '，点击切换');
       }
+    } else {
+      setText(dom['auto-guess'], '');
+      dom['auto-btn'].classList.remove('suggested');
+      dom['auto-btn'].setAttribute('aria-label', '自动识别方言');
     }
 
-    setText(dom['input-label'], isEncode ? '原文 · 人话' : info.short + ' · 密文');
-    setText(dom['output-label'], isEncode ? info.short + ' · 编码结果' : '还原结果 · 人话');
+    setText(dom['input-label'], isEncode ? '原文 · 人话' : info.short + ' · v5 密文');
+    setText(dom['output-label'], isEncode ? info.short + ' · v5 编码结果' : '还原结果 · 人话');
     setText(dom['input-meta'], codePointLength(raw) + ' 个字符');
-    setText(dom['output-meta'], result.ok ? codePointLength(result.output) + ' 个字符' : '—');
+    setText(dom['output-meta'], result.ok
+      ? codePointLength(result.output) + (isEncode ? ' 个音节' : ' 个字符')
+      : '—');
     var placeholder = isEncode
       ? '在这里输入想翻译的话…'
-      : '把「！…～」' + info.short + '的密文贴在这里…';
+      : '把「音节…～」形式的 v5 ' + info.short + '密文贴在这里…';
     if (dom['io-input'].getAttribute('placeholder') !== placeholder) {
       dom['io-input'].setAttribute('placeholder', placeholder);
     }
@@ -504,12 +543,11 @@
     var result;
     try {
       if (state.direction === 'encode') {
-        result = { ok: true, output: '', detail: N.encodeDetail(raw, state.mode, state.decorate), error: null };
-        result.output = result.detail.text;
+        result = { ok: true, output: '', detail: N.encodeV5Detail(raw, state.mode), error: null };
       } else {
-        result = { ok: true, output: '', detail: N.decodeDetail(raw, state.mode), error: null };
-        result.output = result.detail.text;
+        result = { ok: true, output: '', detail: N.decodeV5Detail(raw, state.mode), error: null };
       }
+      result.output = result.detail.text;
     } catch (error) {
       if (!(error instanceof N.NyaError)) {
         if (window.console) { console.error(error); }
@@ -553,11 +591,11 @@
     if (state.direction !== 'decode') { return; }
     var raw = dom['io-input'].value;
     if (N.pyStrip(raw) === '') {
-      showToast('先输入一段密文，我才好闻呀～');
+      showToast('先输入一段密文，我才好帮你闻方言～');
       dom['io-input'].focus();
       return;
     }
-    var guessed = N.autoDetectMode(raw);
+    var guessed = N.autoDetectV5(raw);
     var unchanged = guessed === state.mode;
     state.mode = guessed;
     renderExamples();
@@ -602,7 +640,7 @@
       dom['copy-btn'].classList.add('copied');
       dom['copy-btn'].setAttribute('aria-label', '已复制结果');
       copyFeedbackTimer = window.setTimeout(resetCopyFeedback, 1800);
-      showToast(state.direction === 'encode' ? '已复制整段密文，拿去炫耀吧 ♡' : '已复制解码结果 ✓');
+      showToast(state.direction === 'encode' ? '已复制整段 v5 密文，拿去炫耀吧 ♡' : '已复制解码结果 ✓');
     };
 
     if (navigator.clipboard && window.isSecureContext) {
@@ -642,11 +680,6 @@
   dom['copy-btn'].addEventListener('click', copyResult);
   dom['swap-btn'].addEventListener('click', swapSides);
   dom['auto-btn'].addEventListener('click', autoDetectAndApply);
-  dom.decorate.addEventListener('change', function () {
-    state.decorate = dom.decorate.checked;
-    run();
-    showToast(state.decorate ? '给每段加上一点 ♡ ♥ 装饰' : '装饰符已关闭，密文更清爽');
-  });
   dom['clear-btn'].addEventListener('click', function () {
     dom['io-input'].value = '';
     run();
@@ -665,7 +698,7 @@
       var next = button.dataset.modeBtn;
       if (next === state.mode) { return; }
       setMode(next);
-      showToast(next === 'cat' ? '切换成功：喵呜、喵喵、呜呜～' : '切换成功：杂鱼、杂口、雑魚 ♡');
+      showToast(next === 'cat' ? '切换成功：喵、呜、咪、嗷…十六声就位～' : '切换成功：杂、鱼、口、雑、魚…♡');
     });
   });
   directionButtons.forEach(function (button) {
@@ -679,9 +712,6 @@
 
   /* ---------- 启动 ---------- */
 
-  if (dom.decorate.checked !== state.decorate) {
-    dom.decorate.checked = state.decorate;
-  }
   renderExamples();
   run();
 })();

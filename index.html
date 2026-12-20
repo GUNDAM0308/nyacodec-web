@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="NyaCodec v4 猫娘语编译器的可视化工作台：在浏览器里把文字翻译成猫娘语或雌小鬼语，再逐位拆开看它怎么工作。">
+  <meta name="description" content="NyaCodec v5 高密度猫娘语编译器的可视化工作台：每个音节承载 4 bit，把文字翻译成猫娘语或雌小鬼语，再逐位拆开看它怎么工作。">
   <meta name="theme-color" content="#f7f1e5">
-  <title>NyaCodec v4 · 猫娘语编译器</title>
+  <title>NyaCodec v5 · 高密度猫娘语编译器</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css">
   <script src="assets/codec.js" defer></script>
@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span class="brand-name">Nya<em>Codec</em></span>
-        <span class="brand-ver">v4</span>
+        <span class="brand-ver">v5</span>
       </a>
 
       <nav class="main-nav" aria-label="页面导航">
@@ -44,7 +44,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true">✦</span>NYACODEC · 猫娘语编译器</p>
         <h1 id="hero-title">把一句人话，<br>翻译成<span class="title-accent">猫语</span>。</h1>
-        <p class="hero-lead">这是 <strong>NyaCodec v4</strong> 的可视化工作台。输入一句话，看它怎么变成<span id="hero-detail">「喵呜、喵喵、呜呜」</span>，或者反过来，<span id="hero-lead-tail">把猫叫还原成人话。</span></p>
+        <p class="hero-lead">这是 <strong>NyaCodec v5</strong> 的高密度可视化工作台。输入一句话，看它怎么变成<span id="hero-detail">「喵、呜、咪、嗷…」</span>，或者反过来，<span id="hero-lead-tail">把十六声猫叫还原成人话。</span></p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#studio">
             来翻译一句
@@ -55,7 +55,7 @@
         <ul class="hero-facts" aria-label="编译器特点">
           <li><strong>2</strong><span>种方言<br>猫娘 &amp; 雌小鬼</span></li>
           <li><strong>0</strong><span>条上传<br>全程本地运算</span></li>
-          <li><strong>100%</strong><span>可逆<br>解码还原原文</span></li>
+          <li><strong>4 bit</strong><span>每音节<br>单音节高密度</span></li>
         </ul>
       </div>
 
@@ -185,7 +185,7 @@
               <circle cx="60" cy="60" r="41" fill="none" stroke="#261e29" stroke-width="1.2" stroke-dasharray="2 5" opacity=".45"/>
               <defs><path id="stampCircle" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0"/></defs>
               <text font-family="Space Mono, Consolas, monospace" font-size="10.2" font-weight="700" letter-spacing="1.4" fill="#261e29">
-                <textPath href="#stampCircle" startOffset="0%">NYACODEC · V4 · 猫语编译器 · </textPath>
+                <textPath href="#stampCircle" startOffset="0%">NYACODEC · V5 · 猫语编译器 · </textPath>
               </text>
               <g transform="translate(60 60)" fill="#ff6b8a" stroke="#261e29" stroke-width="3.4" stroke-linejoin="round">
                 <path d="M-15 1 -16 -14 -5 -7a20 20 0 0 1 10 0l11 -7 -1 15c1 3 2 5 2 8 0 10-8 15-17 15s-17-5-17-15c0-3 1-5 2-9Z" fill="#fff3e2"/>
@@ -215,11 +215,11 @@
           <div class="mode-switch" role="group" aria-label="选择方言">
             <button class="mode-btn" type="button" data-mode-btn="cat" aria-pressed="true">
               <span class="mode-glyph" aria-hidden="true">喵</span>
-              <span class="mode-text"><b>猫娘模式</b><small>喵呜 · 喵喵 · 呜呜</small></span>
+                <span class="mode-text"><b>猫娘模式</b><small>喵 · 呜 · 咪 · 嗷…</small></span>
             </button>
             <button class="mode-btn" type="button" data-mode-btn="mesu" aria-pressed="false">
               <span class="mode-glyph" aria-hidden="true">♡</span>
-              <span class="mode-text"><b>雌小鬼模式</b><small>杂鱼 · 杂口 · 雑魚</small></span>
+              <span class="mode-text"><b>雌小鬼模式</b><small>杂 · 鱼 · 口 · 雑…</small></span>
             </button>
           </div>
 
@@ -236,16 +236,10 @@
           <span class="toolbar-spacer" aria-hidden="true"></span>
 
           <div class="toolbar-end">
-            <button class="auto-btn" id="auto-btn" type="button" hidden title="根据密文里的关键词，自动选择最像的方言">
+            <button class="auto-btn" id="auto-btn" type="button" hidden title="根据第一个有效音节，自动选择最像的方言">
               <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8.2 1.8c.5 3.9 1.9 5.3 5.8 5.8-3.9.5-5.3 1.9-5.8 5.8-.5-3.9-1.9-5.3-5.8-5.8 3.9-.5 5.3-1.9 5.8-5.8Zm7 8.2c.3 2.1 1 2.8 3.1 3.1-2.1.3-2.8 1-3.1 3.1-.3-2.1-1-2.8-3.1-3.1 2.1-.3 2.8-1 3.1-3.1Z"/></svg>
               <span>自动识别</span><span class="auto-guess" id="auto-guess"></span>
             </button>
-
-            <label class="decorate-toggle" id="decorate-wrap" title="按 (码点 + 序号) 的奇偶，为每个字符加 ♡ 或 ♥">
-              <input type="checkbox" id="decorate" checked>
-              <span class="switch-ui" aria-hidden="true"></span>
-              <span>♡ 装饰符</span>
-            </label>
 
             <button class="clear-btn" id="clear-btn" type="button" title="清空输入">
               <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.5 5.5l.8 10.2h7.4l.8-10.2M8.2 8.6v4.2M11.8 8.6v4.2"/></svg>
@@ -274,12 +268,12 @@
 
           <div class="pane output-pane">
             <div class="pane-head">
-              <div class="pane-title-wrap"><span class="pane-dot" aria-hidden="true"></span><span class="pane-label" id="output-label">猫娘语 · 编码结果</span></div>
-              <span class="pane-meta" id="output-meta">0 个字符</span>
+              <div class="pane-title-wrap"><span class="pane-dot" aria-hidden="true"></span><span class="pane-label" id="output-label">猫娘语 · v5 编码结果</span></div>
+              <span class="pane-meta" id="output-meta">0 个音节</span>
             </div>
             <div class="output-body" id="io-output" tabindex="0" role="region" aria-label="编译结果"></div>
             <div class="pane-foot">
-              <span class="status" id="status" data-state="ok" role="status" aria-live="polite"><i class="status-dot" aria-hidden="true"></i><span id="status-text">实时编译 · 已同步</span></span>
+              <span class="status" id="status" data-state="ok" role="status" aria-live="polite"><i class="status-dot" aria-hidden="true"></i><span id="status-text">实时编译 · 4 bit / 音节</span></span>
               <button class="copy-btn" id="copy-btn" type="button" aria-label="复制结果">
                 <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.8" y="6.8" width="9.5" height="10.4" rx="2"/><path d="M13.2 6.8V4.9a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v6.4a2 2 0 0 0 2 2h1.3"/></svg>
                 <span id="copy-label">复制</span>
@@ -288,7 +282,7 @@
           </div>
         </div>
 
-        <p class="studio-tip"><span class="tip-label">小贴士</span><span>解码读不通？多半是方言选错了——点一下「自动识别」，让它自己闻一闻。输入什么都不会离开这个浏览器。</span></p>
+        <p class="studio-tip"><span class="tip-label">小贴士</span><span>v5 只在末尾拖一条「～」，没有「！」和「？」。解码读不通时，点一下「自动识别」让它闻一闻——输入什么都不会离开这个浏览器。</span></p>
       </div>
     </section>
 
@@ -297,17 +291,17 @@
       <div class="section-head">
         <div>
           <p class="section-kicker">02 / ANATOMY · 拆解</p>
-          <h2 class="section-title" id="anatomy-title">三进制，变成猫叫</h2>
+          <h2 class="section-title" id="anatomy-title">十六进制，变成猫叫</h2>
         </div>
-        <p class="section-desc">每个字符都有一段自己的三进制编号。把每一位数字换成词，再套上统一的骨架，一句猫语就成形了。下面用你刚刚输入的内容实时演示。</p>
+        <p class="section-desc">每个字符先写成 UTF‑8 字节，再把每个十六进制位换成一声猫叫。不再有开头标记和分隔符，一个音节就能承载 4 bit。下面用你刚刚输入的内容实时演示。</p>
       </div>
 
       <div class="steps-row" aria-label="编码的三个步骤">
         <article class="step-card">
           <span class="step-no">STEP 01</span>
-          <h3 class="step-title"><span class="step-icon" aria-hidden="true">①</span>取个 Unicode 编号</h3>
+          <h3 class="step-title"><span class="step-icon" aria-hidden="true">①</span>拆成 UTF‑8 字节</h3>
           <div class="step-demo step-one-demo" id="step-one-demo"></div>
-          <p class="step-text">每个字符在 Unicode 里都有一个唯一的编号，猫娘语就从这串数字开始。</p>
+          <p class="step-text">按 UTF‑8 把每个字符写成字节：英文字母和数字占 1 个字节，常用汉字通常占 3 个字节。</p>
         </article>
 
         <div class="step-arrow" aria-hidden="true">
@@ -316,9 +310,9 @@
 
         <article class="step-card">
           <span class="step-no">STEP 02</span>
-          <h3 class="step-title"><span class="step-icon" aria-hidden="true">②</span>写成三进制</h3>
+          <h3 class="step-title"><span class="step-icon" aria-hidden="true">②</span>每位写成十六进制</h3>
           <div class="step-demo" id="step-two-demo"></div>
-          <p class="step-text">不断除以 3 取余数，再把余数倒着排。每一位只可能是 0、1、2。</p>
+          <p class="step-text">每个字节拆成两位十六进制数，高四位在前、低四位在后。每一位只可能是 0–F。</p>
         </article>
 
         <div class="step-arrow" aria-hidden="true">
@@ -327,9 +321,9 @@
 
         <article class="step-card">
           <span class="step-no">STEP 03</span>
-          <h3 class="step-title"><span class="step-icon" aria-hidden="true">③</span>把数字换成词</h3>
+          <h3 class="step-title"><span class="step-icon" aria-hidden="true">③</span>把十六进制位换成音节</h3>
           <div class="step-demo" id="step-three-demo"></div>
-          <p class="step-text">每一位数字换成一个对应的词，最后用「！」「？」「～」把这串词串起来。</p>
+          <p class="step-text">0–F 各对应一个单音节。没有开头标记，也不用分隔符，整句只在末尾拖一条「～」。</p>
         </article>
       </div>
 
@@ -342,7 +336,7 @@
           <p class="trace-summary" id="trace-summary"></p>
         </div>
 
-        <div class="trace-legend" id="trace-legend" aria-label="三进制位与词的颜色对照"></div>
+        <div class="trace-legend" id="trace-legend" aria-label="十六进制位 0–F 与音节的颜色对照"></div>
         <ol class="trace-list" id="trace-list" aria-label="当前输入每个字符的拆解过程"></ol>
         <div class="trace-more" id="trace-more" hidden></div>
       </div>
@@ -355,49 +349,72 @@
           <p class="section-kicker">03 / REFERENCE · 图鉴</p>
           <h2 class="section-title" id="syntax-title">猫语速查小抄</h2>
         </div>
-        <p class="section-desc">两种方言，同一副骨架。记住三个标点和三组词，你也能用肉眼读懂猫语——或者至少，知道编译器在忙些什么。</p>
+        <p class="section-desc">两种方言，同一套十六进制。记住十六个单音节和一条小尾巴，你也能用肉眼读懂密文——或者至少，知道编译器在忙些什么。</p>
       </div>
 
       <div class="syntax-grid">
         <article class="reference-card">
           <div class="card-top">
-            <h3 class="card-title">固定骨架</h3>
-            <span class="card-tag">两种模式共用</span>
+            <h3 class="card-title">从字到音节，只做三件事</h3>
+            <span class="card-tag">无开头 · 无分隔</span>
           </div>
           <ul class="skeleton-list">
             <li>
-              <span class="skeleton-token" aria-hidden="true">！</span>
-              <div><b>开头 <span>START</span></b><span class="desc">每个字符，都用「！」打头。</span></div>
+              <span class="skeleton-token" aria-hidden="true">字</span>
+              <div><b>拆成字节 <span>UTF‑8</span></b><span class="desc">每个字符先写成 UTF‑8 字节，汉字通常占 3 个字节。</span></div>
             </li>
             <li>
-              <span class="skeleton-token skeleton-token--sep" aria-hidden="true">？</span>
-              <div><b>分隔 <span>SEP</span></b><span class="desc">字符和字符之间，用「？」隔开。</span></div>
+              <span class="skeleton-token skeleton-token--sep" aria-hidden="true">16</span>
+              <div><b>写成十六进制 <span>HEX</span></b><span class="desc">每个字节拆成高、低两个十六进制位，每位只有 0–F。</span></div>
             </li>
             <li>
               <span class="skeleton-token skeleton-token--end" aria-hidden="true">～</span>
-              <div><b>收尾 <span>END</span></b><span class="desc">整句话，用「～」拖长音结束。</span></div>
+              <div><b>一条尾巴收尾 <span>END</span></b><span class="desc">没有「！」和「？」；整句只在末尾拖一条「～」。</span></div>
             </li>
           </ul>
-          <p class="card-note">整句 = <code>！词…？！词…？…～</code>。空句子也会得到一条只有「～」的小尾巴。</p>
+          <p class="card-note">整句 = <code>音节音节…～</code>，<strong>每 2 个音节 = 1 个字节</strong>。空句只剩一条「～」。</p>
         </article>
 
         <article class="reference-card">
           <div class="card-top">
-            <h3 class="card-title">三组词，两种方言</h3>
+            <h3 class="card-title">十六声，两种方言</h3>
             <span class="card-tag">当前方言高亮</span>
           </div>
-          <table class="dialect-table">
-            <caption class="visually-hidden">三进制数字与猫娘语、雌小鬼语词汇的对照表</caption>
-            <thead>
-              <tr><th scope="col">三进制</th><th scope="col" data-col="cat">猫娘模式</th><th scope="col" data-col="mesu">雌小鬼模式</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><span class="digit-chip" data-digit="0">0</span></td><td data-col="cat">喵呜</td><td data-col="mesu" lang="ja">杂鱼</td></tr>
-              <tr><td><span class="digit-chip" data-digit="1">1</span></td><td data-col="cat">喵喵</td><td data-col="mesu" lang="ja">杂口</td></tr>
-              <tr><td><span class="digit-chip" data-digit="2">2</span></td><td data-col="cat">呜呜</td><td data-col="mesu" lang="ja">雑魚</td></tr>
-            </tbody>
-          </table>
-          <p class="card-note">雌小鬼模式的「♡」「♥」只是装饰，可以随意插入，解码时会被忽略。猫娘模式的每个词固定两个汉字，所以要按<strong>两位一组</strong>来读。</p>
+          <div class="sound-tables">
+            <table class="dialect-table">
+              <caption class="visually-hidden">十六进制位 0–7 与两种方言单音节的对照表</caption>
+              <thead>
+                <tr><th scope="col">位</th><th scope="col" data-col="cat">猫娘</th><th scope="col" data-col="mesu">雌小鬼</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="digit-chip" data-digit="0">0</span></td><td data-col="cat">喵</td><td data-col="mesu">杂</td></tr>
+                <tr><td><span class="digit-chip" data-digit="1">1</span></td><td data-col="cat">呜</td><td data-col="mesu">鱼</td></tr>
+                <tr><td><span class="digit-chip" data-digit="2">2</span></td><td data-col="cat">咪</td><td data-col="mesu">口</td></tr>
+                <tr><td><span class="digit-chip" data-digit="3">3</span></td><td data-col="cat">嗷</td><td data-col="mesu" lang="ja">雑</td></tr>
+                <tr><td><span class="digit-chip" data-digit="4">4</span></td><td data-col="cat">嗯</td><td data-col="mesu" lang="ja">魚</td></tr>
+                <tr><td><span class="digit-chip" data-digit="5">5</span></td><td data-col="cat">啦</td><td data-col="mesu">哼</td></tr>
+                <tr><td><span class="digit-chip" data-digit="6">6</span></td><td data-col="cat">呼</td><td data-col="mesu">笨</td></tr>
+                <tr><td><span class="digit-chip" data-digit="7">7</span></td><td data-col="cat">噜</td><td data-col="mesu">蛋</td></tr>
+              </tbody>
+            </table>
+            <table class="dialect-table">
+              <caption class="visually-hidden">十六进制位 8–F 与两种方言单音节的对照表</caption>
+              <thead>
+                <tr><th scope="col">位</th><th scope="col" data-col="cat">猫娘</th><th scope="col" data-col="mesu">雌小鬼</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="digit-chip" data-digit="8">8</span></td><td data-col="cat">哈</td><td data-col="mesu">坏</td></tr>
+                <tr><td><span class="digit-chip" data-digit="9">9</span></td><td data-col="cat">嘻</td><td data-col="mesu">讨</td></tr>
+                <tr><td><span class="digit-chip" data-digit="10">A</span></td><td data-col="cat">咿</td><td data-col="mesu">厌</td></tr>
+                <tr><td><span class="digit-chip" data-digit="11">B</span></td><td data-col="cat">呀</td><td data-col="mesu">才</td></tr>
+                <tr><td><span class="digit-chip" data-digit="12">C</span></td><td data-col="cat">哟</td><td data-col="mesu">不</td></tr>
+                <tr><td><span class="digit-chip" data-digit="13">D</span></td><td data-col="cat">啾</td><td data-col="mesu">是</td></tr>
+                <tr><td><span class="digit-chip" data-digit="14">E</span></td><td data-col="cat">啵</td><td data-col="mesu">呢</td></tr>
+                <tr><td><span class="digit-chip" data-digit="15">F</span></td><td data-col="cat">哇</td><td data-col="mesu">啊</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="card-note">每个十六进制位对应一个单音节，<strong>4 bit / 音节</strong>。两套音节互不重叠；雌小鬼密文里的「♡」「♥」只是装饰，解码时会被忽略。</p>
         </article>
 
         <article class="reference-card auto-card">
@@ -405,13 +422,13 @@
             <h3 class="card-title">分不清方言？闻一闻</h3>
             <span class="card-tag">auto_detect</span>
           </div>
-          <p class="card-desc">解码拿不准是哪种方言时，点「自动识别」，编译器会按这个顺序找线索：</p>
+          <p class="card-desc">解码拿不准是哪种方言时，点「自动识别」，编译器只看第一个有效音节：</p>
           <ol class="auto-rules">
-            <li><span class="auto-if">有「喵」或「呜」</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result cat">猫娘模式</span></li>
-            <li><span class="auto-if">否则，有「杂」「雑」「♡」或「♥」</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result mesu">雌小鬼模式</span></li>
-            <li><span class="auto-if">都没有</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result neutral">默认猫娘</span></li>
+            <li><span class="auto-if">是「喵、呜、咪、嗷…」等十六声</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result cat">猫娘模式</span></li>
+            <li><span class="auto-if">是「杂、鱼、口、雑、魚…」等十六声</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result mesu">雌小鬼模式</span></li>
+            <li><span class="auto-if">空句或只有「～」</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result neutral">默认猫娘</span></li>
           </ol>
-          <p class="card-note">先看到「喵」或「呜」就归猫娘；否则再找雌小鬼模式的线索。自动识别只在解码时帮你选方言，不会改动密文。</p>
+          <p class="card-note">两套音节互不重叠，所以第一个有效音节就能定方言。<strong>♡ / ♥</strong> 只是装饰；自动识别只在解码时帮你选方言，不会改动密文。</p>
         </article>
       </div>
     </section>
@@ -422,9 +439,9 @@
       <div>
         <a class="footer-brand" href="#top">
           <svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><path d="M6.5 14 4.5 5l7.5 4.7a11 11 0 0 1 6 0L25.5 5l-2 9c1 2 1.5 3.5 1.5 5.5 0 5-4.5 7.5-11 7.5S3 24.5 3 19.5c0-2 .5-3.5 3.5-5.5Z" fill="var(--accent)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="11" cy="18" r="1.6" fill="currentColor"/><circle cx="19" cy="18" r="1.6" fill="currentColor"/><path d="M13.5 21.2q1.5 1.5 3 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          NyaCodec <span class="footer-ver">v4</span>
+          NyaCodec <span class="footer-ver">v5</span>
         </a>
-        <p class="footer-note">跟着原版 NyaCodec v4 猫娘语编译器做的可视化网页。所有编解码都在你的浏览器里完成，句子不会上传到任何地方。</p>
+        <p class="footer-note">从原版 NyaCodec v4 升级而来的 v5 高密度可视化网页：一个音节承载 4 bit，编码在浏览器本地完成，句子不会上传到任何地方。</p>
       </div>
       <a class="back-top" href="#top">回到顶部 <span aria-hidden="true">↑</span></a>
     </div>

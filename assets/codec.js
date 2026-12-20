@@ -29,9 +29,10 @@
   const PY_WS_RE = new RegExp('[' + PY_WS + ']');
 
   class NyaError extends Error {
-    constructor(message) {
+    constructor(message, reason) {
       super(message);
       this.name = 'NyaError';
+      this.reason = reason || '';
     }
   }
 
@@ -256,6 +257,193 @@
     return decode(nya, 'mesu');
   }
 
+  /* =========================================================
+   * v5 · 高密度单音节编码（Hex in a Breath）
+   * ---------------------------------------------------------
+   * v4: Unicode → ternary → every trit becomes a two-character
+   *     word, then add per-character start markers and separators.
+   * v5: text → UTF-8 bytes → each byte becomes two hex nibbles →
+   *     each nibble becomes ONE character from a 16-syllable set.
+   *     No start markers and no separators; only one tail "～".
+   *
+   * Every visible syllable therefore carries exactly 4 bits. The
+   * UTF-8 layer makes concatenation self-delimiting, so there is
+   * nothing left to add except the tail.
+   * ========================================================= */
+
+  // 0-F in order. Cat syllables: soft mews and delighted giggles.
+  // Mesu syllables: original 杂鱼/杂口/雑魚 pieces + tsundere phrases.
+  const V5_CAT_SYLLABLES = Object.freeze(Array.from('喵呜咪嗷嗯啦呼噜哈嘻咿呀哟啾啵哇'));
+  const V5_MESU_SYLLABLES = Object.freeze(Array.from('杂鱼口雑魚哼笨蛋坏讨厌才不是呢啊'));
+  const V5_CAT_DIGIT_TO_SYLLABLE = Object.freeze(Object.fromEntries(V5_CAT_SYLLABLES.map((s, i) => [i, s])));
+  const V5_MESU_DIGIT_TO_SYLLABLE = Object.freeze(Object.fromEntries(V5_MESU_SYLLABLES.map((s, i) => [i, s])));
+  const V5_CAT_SYLLABLE_TO_DIGIT = Object.freeze(Object.fromEntries(V5_CAT_SYLLABLES.map((s, i) => [s, i])));
+  const V5_MESU_SYLLABLE_TO_DIGIT = Object.freeze(Object.fromEntries(V5_MESU_SYLLABLES.map((s, i) => [s, i])));
+  const V5_ENCODER = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  // ignoreBOM:true makes a leading U+FEFF byte sequence decode to U+FEFF,
+  // matching Python's strict UTF-8 round-trip instead of silently dropping it.
+  const V5_DECODER = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }) : null;
+
+  function v5DigitsToText(digits, mode) {
+    const map = mode === 'cat' ? V5_CAT_DIGIT_TO_SYLLABLE : V5_MESU_DIGIT_TO_SYLLABLE;
+    return digits.map((digit) => map[digit]).join('');
+  }
+
+  function v5Hex(nibble) {
+    return nibble.toString(16).toUpperCase();
+  }
+
+  function autoDetectV5(s) {
+    const cleaned = pyStrip(s);
+    if (cleaned === '' || cleaned === END) return 'cat';
+    for (const ch of cleaned) {
+      if (DECORATIONS.has(ch)) continue;
+      if (ch === END) continue;
+      if (Object.prototype.hasOwnProperty.call(V5_CAT_SYLLABLE_TO_DIGIT, ch)) return 'cat';
+      if (Object.prototype.hasOwnProperty.call(V5_MESU_SYLLABLE_TO_DIGIT, ch)) return 'mesu';
+      return 'cat';
+    }
+    return 'cat';
+  }
+
+  /**
+   * Encode text as v5: UTF-8 bytes → uppercase hex → one syllable per nibble.
+   * Each item in `items` is one source code point; `digits` holds nibble values.
+   */
+  function encodeV5Detail(text, mode = 'cat') {
+    if (mode !== 'cat' && mode !== 'mesu') throw new NyaError('未知模式: ' + mode, 'mode');
+    const input = String(text);
+    if (input === '') {
+      return { version: 'v5', mode, text: END, items: [], input: '', byteLength: 0 };
+    }
+    if (!V5_ENCODER) throw new NyaError('当前环境缺少 UTF-8 编码器喵！', 'env');
+
+    const items = [];
+    let index = 0;
+    let byteLength = 0;
+    for (const ch of input) {
+      const codePoint = ch.codePointAt(0);
+      if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+        throw new NyaError('落单的代理项不是合法的 Unicode 字符喵！', 'surrogate');
+      }
+      const byteValues = Array.from(V5_ENCODER.encode(ch));
+      const digits = [];
+      byteValues.forEach((byte) => { digits.push(byte >> 4, byte & 15); });
+      const words = Array.from(v5DigitsToText(digits, mode));
+      const piece = words.join('');
+      items.push({
+        index,
+        char: ch,
+        codePoint,
+        hex: hexCodePoint(codePoint),
+        bytes: byteValues,
+        byteHex: byteValues.map((byte) => byte.toString(16).toUpperCase().padStart(2, '0')),
+        digits,
+        hexDigits: digits.map(v5Hex),
+        words,
+        piece
+      });
+      index += 1;
+      byteLength += byteValues.length;
+    }
+    return {
+      version: 'v5',
+      mode,
+      text: items.map((item) => item.piece).join('') + END,
+      items,
+      input,
+      byteLength
+    };
+  }
+
+  /**
+   * Decode v5. The body must be an even run of same-dialect syllables that
+   * turn into a valid UTF-8 byte sequence. Returns per-code-point trace data.
+   */
+  function decodeV5Detail(nya, mode = 'auto') {
+    const original = String(nya);
+    if (mode === 'auto') mode = autoDetectV5(original);
+    if (mode !== 'cat' && mode !== 'mesu') throw new NyaError('未知模式: ' + mode, 'mode');
+    if (!V5_DECODER) throw new NyaError('当前环境缺少 UTF-8 解码器喵！', 'env');
+
+    let cleaned = pyStrip(original);
+    if (mode === 'mesu') {
+      cleaned = Array.from(cleaned).filter((ch) => !DECORATIONS.has(ch)).join('');
+    }
+    if (!cleaned.endsWith(END)) {
+      throw new NyaError('尾巴没拖长音（缺少结束标记 ～）喵！', 'end');
+    }
+    const body = cleaned.slice(0, -END.length);
+    if (body === '') return { version: 'v5', mode, text: '', items: [], cleaned, input: original, byteLength: 0 };
+
+    const table = mode === 'cat' ? V5_CAT_SYLLABLE_TO_DIGIT : V5_MESU_SYLLABLE_TO_DIGIT;
+    const glyphs = Array.from(body);
+    const digits = [];
+    for (const glyph of glyphs) {
+      if (!Object.prototype.hasOwnProperty.call(table, glyph)) {
+        throw new NyaError(
+          (mode === 'cat' ? '不是 v5 的猫娘音节: ' : '不是 v5 的雌小鬼音节: ') + pyRepr(glyph),
+          'token'
+        );
+      }
+      digits.push(table[glyph]);
+    }
+    if (digits.length % 2 !== 0) {
+      throw new NyaError('音节落单了（每 2 个音节代表 1 个字节）喵！', 'odd');
+    }
+
+    const byteValues = [];
+    for (let i = 0; i < digits.length; i += 2) byteValues.push(digits[i] * 16 + digits[i + 1]);
+    let decoded;
+    try {
+      decoded = V5_DECODER.decode(new Uint8Array(byteValues));
+    } catch (error) {
+      throw new NyaError('这些字节凑不成合法的 UTF-8 文字喵！', 'utf8');
+    }
+
+    const items = [];
+    let cursor = 0;
+    let index = 0;
+    for (const ch of decoded) {
+      const len = V5_ENCODER.encode(ch).length;
+      const bytes = byteValues.slice(cursor, cursor + len);
+      const nibbles = digits.slice(cursor * 2, (cursor + len) * 2);
+      const words = glyphs.slice(cursor * 2, (cursor + len) * 2);
+      const codePoint = ch.codePointAt(0);
+      items.push({
+        index,
+        char: ch,
+        codePoint,
+        hex: hexCodePoint(codePoint),
+        bytes,
+        byteHex: bytes.map((byte) => byte.toString(16).toUpperCase().padStart(2, '0')),
+        digits: nibbles,
+        hexDigits: nibbles.map(v5Hex),
+        words,
+        piece: words.join('')
+      });
+      index += 1;
+      cursor += len;
+    }
+    return {
+      version: 'v5',
+      mode,
+      text: decoded,
+      items,
+      cleaned,
+      input: original,
+      byteLength: byteValues.length
+    };
+  }
+
+  function encodeV5(text, mode = 'cat') {
+    return encodeV5Detail(text, mode).text;
+  }
+
+  function decodeV5(nya, mode = 'auto') {
+    return decodeV5Detail(nya, mode).text;
+  }
+
   return Object.freeze({
     START,
     SEP,
@@ -279,6 +467,17 @@
     catEncode,
     catDecode,
     mesuEncode,
-    mesuDecode
+    mesuDecode,
+    V5_CAT_SYLLABLES,
+    V5_MESU_SYLLABLES,
+    V5_CAT_DIGIT_TO_SYLLABLE,
+    V5_MESU_DIGIT_TO_SYLLABLE,
+    V5_CAT_SYLLABLE_TO_DIGIT,
+    V5_MESU_SYLLABLE_TO_DIGIT,
+    autoDetectV5,
+    encodeV5Detail,
+    decodeV5Detail,
+    encodeV5,
+    decodeV5
   });
 });
