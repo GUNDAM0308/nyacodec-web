@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="NyaCodec v4 猫娘语编译器的可视化工作台：在浏览器里把文字翻译成猫娘语或雌小鬼语，再逐位拆开看它怎么工作。">
+  <meta name="theme-color" content="#f7f1e5">
+  <title>NyaCodec v4 · 猫娘语编译器</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/codec.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body data-mode="cat" data-direction="encode">
+  <a class="skip-link" href="#studio">跳到编译台</a>
+
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="NyaCodec 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" focusable="false">
+            <path d="M7 15 5 5l8 5a12 12 0 0 1 6 0l8-5-2 10c1 2 2 4 2 6 0 5-5 8-12 8S3 26 3 21c0-2 1-4 4-6Z" fill="currentColor" stroke="#261e29" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="12" cy="19" r="1.7" fill="#261e29"/><circle cx="20" cy="19" r="1.7" fill="#261e29"/>
+            <path d="M14.5 22.5q1.5 1.6 3 0" fill="none" stroke="#261e29" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Nya<em>Codec</em></span>
+        <span class="brand-ver">v4</span>
+      </a>
+
+      <nav class="main-nav" aria-label="页面导航">
+        <a href="#studio"><span>01</span>编译台</a>
+        <a href="#anatomy"><span>02</span>拆解</a>
+        <a href="#syntax"><span>03</span>图鉴</a>
+      </nav>
+
+      <span class="local-badge"><i aria-hidden="true"></i>只在本机运行</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ HERO ============ -->
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true">✦</span>NYACODEC · 猫娘语编译器</p>
+        <h1 id="hero-title">把一句人话，<br>翻译成<span class="title-accent">猫语</span>。</h1>
+        <p class="hero-lead">这是 <strong>NyaCodec v4</strong> 的可视化工作台。输入一句话，看它怎么变成<span id="hero-detail">「喵呜、喵喵、呜呜」</span>，或者反过来，<span id="hero-lead-tail">把猫叫还原成人话。</span></p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#studio">
+            来翻译一句
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#anatomy">看看它怎么工作</a>
+        </div>
+        <ul class="hero-facts" aria-label="编译器特点">
+          <li><strong>2</strong><span>种方言<br>猫娘 &amp; 雌小鬼</span></li>
+          <li><strong>0</strong><span>条上传<br>全程本地运算</span></li>
+          <li><strong>100%</strong><span>可逆<br>解码还原原文</span></li>
+        </ul>
+      </div>
+
+      <div class="hero-art">
+        <div class="hero-stage">
+          <p class="hero-chat" aria-hidden="true"><span id="hero-chat-text">喵？</span></p>
+
+          <svg class="hero-svg" viewBox="0 0 520 520" role="img" aria-labelledby="hero-art-title hero-art-desc">
+            <title id="hero-art-title">一只系着蝴蝶结和铃铛的奶油色猫娘</title>
+            <desc id="hero-art-desc">圆滚滚的猫娘坐在明黄色卡片中央，歪着头看向你。切换雌小鬼模式后，她会换成半眯的眼睛和坏笑。</desc>
+            <defs>
+              <pattern id="heroDots" width="26" height="26" patternUnits="userSpaceOnUse">
+                <circle cx="4" cy="4" r="1.7" fill="#261e29" opacity=".22"/>
+              </pattern>
+              <clipPath id="heroStageClip"><rect x="20" y="20" width="480" height="480" rx="46"/></clipPath>
+              <clipPath id="mesuEyeL"><path d="M177 238 Q203 222 232 234 Q230 263 204 264 Q182 263 177 238Z"/></clipPath>
+              <clipPath id="mesuEyeR"><path d="M343 238 Q317 222 288 234 Q290 263 316 264 Q338 263 343 238Z"/></clipPath>
+            </defs>
+
+            <!-- stage -->
+            <rect x="20" y="20" width="480" height="480" rx="46" fill="var(--hero-bg, #ffd15c)"/>
+            <rect x="20" y="20" width="480" height="480" rx="46" fill="url(#heroDots)" clip-path="url(#heroStageClip)"/>
+            <circle cx="260" cy="260" r="188" fill="var(--hero-sun, #ffe9d2)" stroke="#261e29" stroke-width="4"/>
+            <circle cx="260" cy="260" r="172" fill="none" stroke="#261e29" stroke-width="2.4" stroke-dasharray="2 13" stroke-linecap="round" opacity=".28"/>
+
+            <!-- confetti -->
+            <path d="M86 86 Q90 105 109 110 Q90 115 86 134 Q82 115 63 110 Q82 105 86 86Z" fill="#fffaf1" stroke="#261e29" stroke-width="3.4" stroke-linejoin="round"/>
+            <path d="M438 100 Q441 113 454 117 Q441 121 438 134 Q435 121 422 117 Q435 113 438 100Z" fill="#fffaf1" stroke="#261e29" stroke-width="3.2" stroke-linejoin="round"/>
+            <path d="M446 374 Q450 386 462 390 Q450 394 446 406 Q442 394 430 390 Q442 386 446 374Z" fill="#fffaf1" stroke="#261e29" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="74" cy="170" r="5" fill="#261e29" opacity=".55"/>
+            <circle cx="459" cy="193" r="4" fill="#261e29" opacity=".45"/>
+            <g fill="#261e29" opacity=".3">
+              <circle cx="63" cy="386" r="5"/><circle cx="76" cy="377" r="4"/><circle cx="80" cy="392" r="4"/><circle cx="92" cy="383" r="4.5"/><ellipse cx="74" cy="397" rx="10" ry="7"/>
+            </g>
+
+            <!-- tail -->
+            <path d="M342 422 C 410 442 474 398 460 332 C 452 295 419 288 402 309 C 391 323 396 342 414 342" fill="none" stroke="#261e29" stroke-width="49" stroke-linecap="round"/>
+            <path d="M342 422 C 410 442 474 398 460 332 C 452 295 419 288 402 309 C 391 323 396 342 414 342" fill="none" stroke="#fff3e2" stroke-width="38" stroke-linecap="round"/>
+            <path d="M438 426 Q454 416 465 402" fill="none" stroke="#ffb4c5" stroke-width="7" stroke-linecap="round"/>
+            <path d="M449 366 Q462 358 470 346" fill="none" stroke="#ffb4c5" stroke-width="7" stroke-linecap="round"/>
+
+            <!-- body -->
+            <path d="M180 316 C 155 348 143 406 158 448 C 177 485 343 485 362 448 C 377 406 365 348 340 316 Z" fill="#fff3e2" stroke="#261e29" stroke-width="4.6" stroke-linejoin="round"/>
+            <path d="M214 378 C 232 369 288 369 306 378 C 322 404 312 451 260 459 C 208 451 198 404 214 378 Z" fill="#ffe6cf"/>
+            <ellipse cx="211" cy="449" rx="32" ry="28" fill="#fff3e2" stroke="#261e29" stroke-width="4.6"/>
+            <ellipse cx="309" cy="449" rx="32" ry="28" fill="#fff3e2" stroke="#261e29" stroke-width="4.6"/>
+            <path d="M199 450 v13 M212 448 v15 M222 449 v13 M299 449 v13 M308 448 v15 M321 450 v13" fill="none" stroke="#261e29" stroke-width="3.4" stroke-linecap="round"/>
+            <g fill="#ffb4c5">
+              <ellipse cx="211" cy="462" rx="6" ry="4"/><ellipse cx="309" cy="462" rx="6" ry="4"/>
+            </g>
+
+            <!-- collar + bell -->
+            <path d="M171 325 C 206 343 314 343 349 325 L 347 348 C 314 368 206 368 173 348 Z" fill="var(--hero-accent, #ff6b8a)" stroke="#261e29" stroke-width="4.6" stroke-linejoin="round"/>
+            <circle cx="260" cy="370" r="19" fill="#ffd15c" stroke="#261e29" stroke-width="4.4"/>
+            <path d="M246 365 Q260 371 274 365" fill="none" stroke="#261e29" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="260" cy="373" r="4.2" fill="#261e29"/>
+            <path d="M260 378 v7" fill="none" stroke="#261e29" stroke-width="3" stroke-linecap="round"/>
+
+            <!-- ears -->
+            <path d="M152 224 C 148 180 156 128 168 90 C 172 76 186 76 198 86 L 278 142 L 264 202 Z" fill="#fff3e2" stroke="#261e29" stroke-width="4.6" stroke-linejoin="round"/>
+            <path d="M368 224 C 372 180 364 128 352 90 C 348 76 334 76 322 86 L 242 142 L 256 202 Z" fill="#fff3e2" stroke="#261e29" stroke-width="4.6" stroke-linejoin="round"/>
+            <path d="M174 113 C 172 140 172 168 175 188 L 228 147 Z" fill="#ffb4c5" stroke="#261e29" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M346 113 C 348 140 348 168 345 188 L 292 147 Z" fill="#ffb4c5" stroke="#261e29" stroke-width="3.6" stroke-linejoin="round"/>
+
+            <!-- head -->
+            <ellipse cx="260" cy="228" rx="146" ry="122" fill="#fff3e2" stroke="#261e29" stroke-width="4.8"/>
+            <path d="M238 115 l3 19 M260 109 v21 M282 115 l-3 19" fill="none" stroke="#ffb4c5" stroke-width="7.5" stroke-linecap="round"/>
+
+            <!-- face: cat -->
+            <g class="face face-cat">
+              <ellipse cx="158" cy="272" rx="26" ry="12.5" fill="#ffb4c5" opacity=".85"/>
+              <ellipse cx="362" cy="272" rx="26" ry="12.5" fill="#ffb4c5" opacity=".85"/>
+              <ellipse cx="205" cy="234" rx="16" ry="22" fill="#261e29"/>
+              <ellipse cx="315" cy="234" rx="16" ry="22" fill="#261e29"/>
+              <circle cx="199" cy="225" r="5.5" fill="#fffaf1"/>
+              <circle cx="309" cy="225" r="5.5" fill="#fffaf1"/>
+              <circle cx="211" cy="244" r="2.4" fill="#fffaf1"/>
+              <circle cx="321" cy="244" r="2.4" fill="#fffaf1"/>
+              <path d="M250 252 Q260 246 270 252 Q266 261 260 263 Q254 261 250 252Z" fill="#ff8ca3" stroke="#261e29" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M260 263 v8 M260 271 q-8 11 -18 3 M260 271 q8 11 18 3" fill="none" stroke="#261e29" stroke-width="4" stroke-linecap="round"/>
+            </g>
+
+            <!-- face: mesu -->
+            <g class="face face-mesu">
+              <ellipse cx="158" cy="272" rx="26" ry="13" fill="#ff9bb4" opacity=".8"/>
+              <ellipse cx="362" cy="272" rx="26" ry="13" fill="#ff9bb4" opacity=".8"/>
+              <path d="M183 207 Q205 200 230 212 M337 207 Q315 200 290 212" fill="none" stroke="#261e29" stroke-width="5" stroke-linecap="round"/>
+              <g clip-path="url(#mesuEyeL)">
+                <ellipse cx="204" cy="238" rx="20" ry="29" fill="#261e29"/>
+                <circle cx="196" cy="243" r="5.8" fill="#fffaf1"/>
+                <circle cx="211" cy="250" r="2.2" fill="#fffaf1" opacity=".85"/>
+              </g>
+              <g clip-path="url(#mesuEyeR)">
+                <ellipse cx="316" cy="238" rx="20" ry="29" fill="#261e29"/>
+                <circle cx="308" cy="243" r="5.8" fill="#fffaf1"/>
+                <circle cx="323" cy="250" r="2.2" fill="#fffaf1" opacity=".85"/>
+              </g>
+              <path d="M177 236 Q203 222 232 234 M343 236 Q317 222 288 234" fill="none" stroke="#261e29" stroke-width="5" stroke-linecap="round"/>
+              <path d="M250 251 Q260 245 270 251 Q266 260 260 262 Q254 260 250 251Z" fill="#ff8ca3" stroke="#261e29" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M232 272 Q260 283 288 272 Q284 303 260 306 Q236 303 232 272Z" fill="#261e29" stroke="#261e29" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M251 299 Q260 288 269 299 Q267 304 260 305 Q253 304 251 299Z" fill="#ff8ca3"/>
+              <path d="M240 276 L250 278 L245 289 Z" fill="#fffaf1"/>
+            </g>
+
+            <!-- whiskers -->
+            <g fill="none" stroke="#261e29" stroke-width="4" stroke-linecap="round">
+              <path d="M132 256 Q108 244 82 240"/>
+              <path d="M129 271 Q102 270 74 275"/>
+              <path d="M134 286 Q110 294 88 306"/>
+              <path d="M388 256 Q412 244 438 240"/>
+              <path d="M391 271 Q418 270 446 275"/>
+              <path d="M386 286 Q410 294 432 306"/>
+            </g>
+
+            <!-- bow -->
+            <g class="hero-bow" transform="translate(379 122) rotate(16)">
+              <path d="M-4 4 C -28 -24 -54 -20 -52 4 C -50 27 -26 27 -4 6 Z" fill="var(--hero-accent, #ff6b8a)" stroke="#261e29" stroke-width="4.2" stroke-linejoin="round"/>
+              <path d="M4 4 C 28 -24 54 -20 52 4 C 50 27 26 27 4 6 Z" fill="var(--hero-accent, #ff6b8a)" stroke="#261e29" stroke-width="4.2" stroke-linejoin="round"/>
+              <path d="M-33 -5 Q-25 -11 -17 -6 M33 -5 Q25 -11 17 -6" fill="none" stroke="#fffaf1" stroke-width="3.2" stroke-linecap="round" opacity=".8"/>
+              <circle cx="0" cy="5" r="14.5" fill="#ffd15c" stroke="#261e29" stroke-width="4.2"/>
+            </g>
+          </svg>
+
+          <div class="hero-stamp" aria-hidden="true">
+            <svg viewBox="0 0 120 120" focusable="false">
+              <circle cx="60" cy="60" r="57" fill="#fffaf1" stroke="#261e29" stroke-width="3"/>
+              <circle cx="60" cy="60" r="41" fill="none" stroke="#261e29" stroke-width="1.2" stroke-dasharray="2 5" opacity=".45"/>
+              <defs><path id="stampCircle" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0"/></defs>
+              <text font-family="Space Mono, Consolas, monospace" font-size="10.2" font-weight="700" letter-spacing="1.4" fill="#261e29">
+                <textPath href="#stampCircle" startOffset="0%">NYACODEC · V4 · 猫语编译器 · </textPath>
+              </text>
+              <g transform="translate(60 60)" fill="#ff6b8a" stroke="#261e29" stroke-width="3.4" stroke-linejoin="round">
+                <path d="M-15 1 -16 -14 -5 -7a20 20 0 0 1 10 0l11 -7 -1 15c1 3 2 5 2 8 0 10-8 15-17 15s-17-5-17-15c0-3 1-5 2-9Z" fill="#fff3e2"/>
+                <circle cx="-7" cy="3" r="2.1" fill="#261e29" stroke="none"/><circle cx="7" cy="3" r="2.1" fill="#261e29" stroke="none"/>
+                <path d="M-4 8q4 3.5 8 0" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STUDIO ============ -->
+    <section class="section wrap" id="studio" aria-labelledby="studio-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">01 / PLAYGROUND · 编译台</p>
+          <h2 class="section-title" id="studio-title">随便说点什么吧</h2>
+        </div>
+        <p class="section-desc">选好方言和方向，剩下的交给实时编译器。这边敲一个字，那边就冒出一串猫叫——或者反过来，把猫叫还原成人话。</p>
+      </div>
+
+      <div class="studio-shell">
+        <div class="studio-toolbar">
+          <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+
+          <div class="mode-switch" role="group" aria-label="选择方言">
+            <button class="mode-btn" type="button" data-mode-btn="cat" aria-pressed="true">
+              <span class="mode-glyph" aria-hidden="true">喵</span>
+              <span class="mode-text"><b>猫娘模式</b><small>喵呜 · 喵喵 · 呜呜</small></span>
+            </button>
+            <button class="mode-btn" type="button" data-mode-btn="mesu" aria-pressed="false">
+              <span class="mode-glyph" aria-hidden="true">♡</span>
+              <span class="mode-text"><b>雌小鬼模式</b><small>杂鱼 · 杂口 · 雑魚</small></span>
+            </button>
+          </div>
+
+          <div class="direction-switch" role="group" aria-label="选择编译方向">
+            <button type="button" data-direction-btn="encode" aria-pressed="true" title="把普通文字编码成猫语">文字 → 猫语</button>
+            <button type="button" data-direction-btn="decode" aria-pressed="false" title="把猫语解码回普通文字">猫语 → 文字</button>
+          </div>
+
+          <button class="swap-btn" id="swap-btn" type="button" title="把结果放回输入框，并切换编解码方向" aria-label="对调输入与输出">
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h13M12.5 3 16 6.5 12.5 10M17 13.5H4M7.5 10 4 13.5 7.5 17"/></svg>
+            <span>对调</span>
+          </button>
+
+          <span class="toolbar-spacer" aria-hidden="true"></span>
+
+          <div class="toolbar-end">
+            <button class="auto-btn" id="auto-btn" type="button" hidden title="根据密文里的关键词，自动选择最像的方言">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8.2 1.8c.5 3.9 1.9 5.3 5.8 5.8-3.9.5-5.3 1.9-5.8 5.8-.5-3.9-1.9-5.3-5.8-5.8 3.9-.5 5.3-1.9 5.8-5.8Zm7 8.2c.3 2.1 1 2.8 3.1 3.1-2.1.3-2.8 1-3.1 3.1-.3-2.1-1-2.8-3.1-3.1 2.1-.3 2.8-1 3.1-3.1Z"/></svg>
+              <span>自动识别</span><span class="auto-guess" id="auto-guess"></span>
+            </button>
+
+            <label class="decorate-toggle" id="decorate-wrap" title="按 (码点 + 序号) 的奇偶，为每个字符加 ♡ 或 ♥">
+              <input type="checkbox" id="decorate" checked>
+              <span class="switch-ui" aria-hidden="true"></span>
+              <span>♡ 装饰符</span>
+            </label>
+
+            <button class="clear-btn" id="clear-btn" type="button" title="清空输入">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.5 5.5l.8 10.2h7.4l.8-10.2M8.2 8.6v4.2M11.8 8.6v4.2"/></svg>
+              <span>清空</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <div class="pane input-pane">
+            <div class="pane-head">
+              <div class="pane-title-wrap"><span class="pane-dot" aria-hidden="true"></span><label class="pane-label" id="input-label" for="io-input">原文 · 人话</label></div>
+              <span class="pane-meta" id="input-meta">5 个字符</span>
+            </div>
+            <textarea id="io-input" placeholder="在这里输入想翻译的话…" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" rows="6">你好，喵！</textarea>
+            <div class="pane-foot">
+              <div class="examples" id="examples" aria-label="示例文本"></div>
+            </div>
+          </div>
+
+          <div class="mid-rail" aria-hidden="true">
+            <span class="rail-badge">
+              <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+            </span>
+          </div>
+
+          <div class="pane output-pane">
+            <div class="pane-head">
+              <div class="pane-title-wrap"><span class="pane-dot" aria-hidden="true"></span><span class="pane-label" id="output-label">猫娘语 · 编码结果</span></div>
+              <span class="pane-meta" id="output-meta">0 个字符</span>
+            </div>
+            <div class="output-body" id="io-output" tabindex="0" role="region" aria-label="编译结果"></div>
+            <div class="pane-foot">
+              <span class="status" id="status" data-state="ok" role="status" aria-live="polite"><i class="status-dot" aria-hidden="true"></i><span id="status-text">实时编译 · 已同步</span></span>
+              <button class="copy-btn" id="copy-btn" type="button" aria-label="复制结果">
+                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.8" y="6.8" width="9.5" height="10.4" rx="2"/><path d="M13.2 6.8V4.9a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v6.4a2 2 0 0 0 2 2h1.3"/></svg>
+                <span id="copy-label">复制</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p class="studio-tip"><span class="tip-label">小贴士</span><span>解码读不通？多半是方言选错了——点一下「自动识别」，让它自己闻一闻。输入什么都不会离开这个浏览器。</span></p>
+      </div>
+    </section>
+
+    <!-- ============ ANATOMY ============ -->
+    <section class="section wrap anatomy-section" id="anatomy" aria-labelledby="anatomy-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">02 / ANATOMY · 拆解</p>
+          <h2 class="section-title" id="anatomy-title">三进制，变成猫叫</h2>
+        </div>
+        <p class="section-desc">每个字符都有一段自己的三进制编号。把每一位数字换成词，再套上统一的骨架，一句猫语就成形了。下面用你刚刚输入的内容实时演示。</p>
+      </div>
+
+      <div class="steps-row" aria-label="编码的三个步骤">
+        <article class="step-card">
+          <span class="step-no">STEP 01</span>
+          <h3 class="step-title"><span class="step-icon" aria-hidden="true">①</span>取个 Unicode 编号</h3>
+          <div class="step-demo step-one-demo" id="step-one-demo"></div>
+          <p class="step-text">每个字符在 Unicode 里都有一个唯一的编号，猫娘语就从这串数字开始。</p>
+        </article>
+
+        <div class="step-arrow" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h19M16 7l7 7-7 7"/></svg>
+        </div>
+
+        <article class="step-card">
+          <span class="step-no">STEP 02</span>
+          <h3 class="step-title"><span class="step-icon" aria-hidden="true">②</span>写成三进制</h3>
+          <div class="step-demo" id="step-two-demo"></div>
+          <p class="step-text">不断除以 3 取余数，再把余数倒着排。每一位只可能是 0、1、2。</p>
+        </article>
+
+        <div class="step-arrow" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h19M16 7l7 7-7 7"/></svg>
+        </div>
+
+        <article class="step-card">
+          <span class="step-no">STEP 03</span>
+          <h3 class="step-title"><span class="step-icon" aria-hidden="true">③</span>把数字换成词</h3>
+          <div class="step-demo" id="step-three-demo"></div>
+          <p class="step-text">每一位数字换成一个对应的词，最后用「！」「？」「～」把这串词串起来。</p>
+        </article>
+      </div>
+
+      <div class="trace-shell">
+        <div class="trace-head">
+          <div>
+            <p class="trace-kicker">LIVE TRACE · 实时追踪</p>
+            <h3 class="trace-title">逐字拆开看</h3>
+          </div>
+          <p class="trace-summary" id="trace-summary"></p>
+        </div>
+
+        <div class="trace-legend" id="trace-legend" aria-label="三进制位与词的颜色对照"></div>
+        <ol class="trace-list" id="trace-list" aria-label="当前输入每个字符的拆解过程"></ol>
+        <div class="trace-more" id="trace-more" hidden></div>
+      </div>
+    </section>
+
+    <!-- ============ SYNTAX ============ -->
+    <section class="section wrap syntax-section" id="syntax" aria-labelledby="syntax-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">03 / REFERENCE · 图鉴</p>
+          <h2 class="section-title" id="syntax-title">猫语速查小抄</h2>
+        </div>
+        <p class="section-desc">两种方言，同一副骨架。记住三个标点和三组词，你也能用肉眼读懂猫语——或者至少，知道编译器在忙些什么。</p>
+      </div>
+
+      <div class="syntax-grid">
+        <article class="reference-card">
+          <div class="card-top">
+            <h3 class="card-title">固定骨架</h3>
+            <span class="card-tag">两种模式共用</span>
+          </div>
+          <ul class="skeleton-list">
+            <li>
+              <span class="skeleton-token" aria-hidden="true">！</span>
+              <div><b>开头 <span>START</span></b><span class="desc">每个字符，都用「！」打头。</span></div>
+            </li>
+            <li>
+              <span class="skeleton-token skeleton-token--sep" aria-hidden="true">？</span>
+              <div><b>分隔 <span>SEP</span></b><span class="desc">字符和字符之间，用「？」隔开。</span></div>
+            </li>
+            <li>
+              <span class="skeleton-token skeleton-token--end" aria-hidden="true">～</span>
+              <div><b>收尾 <span>END</span></b><span class="desc">整句话，用「～」拖长音结束。</span></div>
+            </li>
+          </ul>
+          <p class="card-note">整句 = <code>！词…？！词…？…～</code>。空句子也会得到一条只有「～」的小尾巴。</p>
+        </article>
+
+        <article class="reference-card">
+          <div class="card-top">
+            <h3 class="card-title">三组词，两种方言</h3>
+            <span class="card-tag">当前方言高亮</span>
+          </div>
+          <table class="dialect-table">
+            <caption class="visually-hidden">三进制数字与猫娘语、雌小鬼语词汇的对照表</caption>
+            <thead>
+              <tr><th scope="col">三进制</th><th scope="col" data-col="cat">猫娘模式</th><th scope="col" data-col="mesu">雌小鬼模式</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="digit-chip" data-digit="0">0</span></td><td data-col="cat">喵呜</td><td data-col="mesu" lang="ja">杂鱼</td></tr>
+              <tr><td><span class="digit-chip" data-digit="1">1</span></td><td data-col="cat">喵喵</td><td data-col="mesu" lang="ja">杂口</td></tr>
+              <tr><td><span class="digit-chip" data-digit="2">2</span></td><td data-col="cat">呜呜</td><td data-col="mesu" lang="ja">雑魚</td></tr>
+            </tbody>
+          </table>
+          <p class="card-note">雌小鬼模式的「♡」「♥」只是装饰，可以随意插入，解码时会被忽略。猫娘模式的每个词固定两个汉字，所以要按<strong>两位一组</strong>来读。</p>
+        </article>
+
+        <article class="reference-card auto-card">
+          <div class="card-top">
+            <h3 class="card-title">分不清方言？闻一闻</h3>
+            <span class="card-tag">auto_detect</span>
+          </div>
+          <p class="card-desc">解码拿不准是哪种方言时，点「自动识别」，编译器会按这个顺序找线索：</p>
+          <ol class="auto-rules">
+            <li><span class="auto-if">有「喵」或「呜」</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result cat">猫娘模式</span></li>
+            <li><span class="auto-if">否则，有「杂」「雑」「♡」或「♥」</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result mesu">雌小鬼模式</span></li>
+            <li><span class="auto-if">都没有</span><span class="auto-arrow" aria-hidden="true">→</span><span class="auto-result neutral">默认猫娘</span></li>
+          </ol>
+          <p class="card-note">先看到「喵」或「呜」就归猫娘；否则再找雌小鬼模式的线索。自动识别只在解码时帮你选方言，不会改动密文。</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <a class="footer-brand" href="#top">
+          <svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><path d="M6.5 14 4.5 5l7.5 4.7a11 11 0 0 1 6 0L25.5 5l-2 9c1 2 1.5 3.5 1.5 5.5 0 5-4.5 7.5-11 7.5S3 24.5 3 19.5c0-2 .5-3.5 3.5-5.5Z" fill="var(--accent)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="11" cy="18" r="1.6" fill="currentColor"/><circle cx="19" cy="18" r="1.6" fill="currentColor"/><path d="M13.5 21.2q1.5 1.5 3 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          NyaCodec <span class="footer-ver">v4</span>
+        </a>
+        <p class="footer-note">跟着原版 NyaCodec v4 猫娘语编译器做的可视化网页。所有编解码都在你的浏览器里完成，句子不会上传到任何地方。</p>
+      </div>
+      <a class="back-top" href="#top">回到顶部 <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript>
+    <p class="noscript-note">这个编译台需要 JavaScript 才能实时翻译。请在浏览器里启用它再刷新页面。</p>
+  </noscript>
+</body>
+</html>
